@@ -54,29 +54,31 @@ contract Crowdfund {
     mapping(uint256 => mapping(address => uint256)) public pledgedAmount;
 
     constructor(address _token){
-        token = IERC20(_token)
+        token = IERC20(_token);
     }
 
-    function launch(uint256 _goal, uint32 _startAt, uint32 _endAt) {
+    function launch(uint256 _goal, uint32 _startAt, uint32 _endAt) external {
         require(_startAt >= block.timestamp, "Start < Now");
         require(_startAt < _endAt, "Start > End");
         require(_endAt <= block.timestamp + 90 days, "Campaign duration is more than maximum allowed"); 
 
-        count =+ 1;
-        campaigns[count] = Campaign{(
-            creator : msg.sender;
-            id : count;
-            pledged : 0;
-            goal : _goal;
-            startAt : _startAt;
-            endAt : _endAt;
-            claimed : false;
-        )}        
+        count += 1;
+        campaigns[count] = Campaign(
+            {
+            creator : msg.sender,
+            id : count,
+            pledged : 0,
+            goal : _goal,
+            startAt : _startAt,
+            endAt : _endAt,
+            claimed : false
+            }
+        );
         
-        emit Lauch(count, msg.sender, _startAt, _endAt);
+        emit Launch(count, msg.sender, _startAt, _endAt);
     }
 
-    function cancel(uint256 _id) {
+    function cancel(uint256 _id) external {
         Campaign memory campaign = campaigns[_id];
         require(campaign.creator == msg.sender, "Not owner");
         require(block.timestamp < campaign.startAt, "Campaign already started");
@@ -86,39 +88,34 @@ contract Crowdfund {
         emit Cancel(_id);
     }
 
-    function pledge(uint256 _id, uint256 _amount){
+    function pledge(uint256 _id, uint256 _amount) external {
         Campaign storage campaign = campaigns[_id];
         require(block.timestamp < campaign.endAt, "Campaign already ended");
         require(block.timestamp >= campaign.startAt, "Campaign has not started");
 
         campaign.pledged += _amount;
-        pledgedAmount[_id][msg.sender] += amount;
+        pledgedAmount[_id][msg.sender] += _amount;
 
-        transferFrom(msg.sender, address(this), _amount);
+        token.transferFrom(msg.sender, address(this), _amount);
 
         emit Pledge(_id, msg.sender, _amount);
     }
     
-    function unpledge(uint256 _id, uint256 _amount){
+    function unpledge(uint256 _id, uint256 _amount) external {
         Campaign storage campaign = campaigns[_id];
 
-        require(pledgedAmount[_id][msg.sender] >= 0, "Caller has not pledged any amount");
+        require(pledgedAmount[_id][msg.sender] >= _amount, "Not enough pledged");
         require(block.timestamp < campaign.endAt, "Campaign already ended");
         require(block.timestamp >= campaign.startAt, "Campaign has not started");
 
-        if(pledgedAmount[_id][msg.sender] <= _amount){
         campaign.pledged -= _amount;
-        pledgedAmount[_id][msg.sender] -= amount;
-        transferFrom(msg.sender, _amount);
-        }
-        else{
-            return;
-        }
+        pledgedAmount[_id][msg.sender] -= _amount;
+        token.transfer(msg.sender, _amount);
 
         emit Unpledge(_id, msg.sender, _amount);
     }
 
-    function claim(uint256 _id){
+    function claim(uint256 _id) external {
         Campaign storage campaign = campaigns[_id];
 
         require(campaign.creator == msg.sender, "Not owner");
@@ -126,12 +123,16 @@ contract Crowdfund {
         require(campaign.pledged >= campaign.goal, "Did not reach goal");
         require(!campaign.claimed, "Already claimed");
 
-        transfer(msg.sender, campaign.pledged);
+        campaign.claimed = true;
 
-        emit Claim(_id)
+        token.transfer(msg.sender, campaign.pledged);
+
+       
+
+        emit Claim(_id);
     }
 
-    function refund(_id){
+    function refund(uint256 _id) external {
         Campaign memory campaign = campaigns[_id];
         require(campaign.endAt <= block.timestamp, "Campaign not yet ended");
         require(campaign.pledged < campaign.goal, "Goal reached");
@@ -139,7 +140,7 @@ contract Crowdfund {
         uint256 bal = pledgedAmount[_id][msg.sender];
         pledgedAmount[_id][msg.sender] = 0;
 
-        transfer(msg.sender, bal);
+        token.transfer(msg.sender, bal);
         emit Refund(_id, msg.sender, bal);
     }
 
