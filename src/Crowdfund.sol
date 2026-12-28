@@ -144,5 +144,9 @@ contract Crowdfund {
         emit Refund(_id, msg.sender, bal);
     }
 
+    function getCampaigns(uint256 _id) external view returns (Campaign memory) {
+        return campaigns[_id];
+    }
+
 
 }
