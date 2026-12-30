@@ -27,6 +27,14 @@ contract MyTokenTest is Test {
         token.transfer(user, 100);
     }
 
+    function test_startingState() public view {
+        assertEq(token.name(), "CFToken");
+        assertEq(token.symbol(), "CFT");
+        assertEq(token.decimals(), 18);
+        assertEq(token.totalSupply(), 1000);
+        assertEq(token.balanceOf(user), 100);
+    }
+
     function test_transferMovesTokens() public {
         vm.prank(creator);
         token.transfer(user, 100);
